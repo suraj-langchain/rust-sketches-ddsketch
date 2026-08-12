@@ -38,13 +38,13 @@ impl error::Error for DDSketchError {
 #[derive(Clone)]
 #[cfg_attr(feature = "use_serde", derive(Serialize, Deserialize))]
 pub struct DDSketch {
-    config: Config,
-    store: Store,
-    negative_store: Store,
-    min: f64,
-    max: f64,
-    sum: f64,
-    zero_count: u64,
+    pub(crate) config: Config,
+    pub(crate) store: Store,
+    pub(crate) negative_store: Store,
+    pub(crate) min: f64,
+    pub(crate) max: f64,
+    pub(crate) sum: f64,
+    pub(crate) zero_count: u64,
 }
 
 impl Default for DDSketch {
@@ -70,14 +70,22 @@ impl DDSketch {
 
     /// Add the sample to the sketch
     pub fn add(&mut self, v: f64) {
+        self.add_with_count(v, 1);
+    }
+
+    /// Add the sample to the sketch `count` times in constant time.
+    pub fn add_with_count(&mut self, v: f64, count: u64) {
+        if count == 0 {
+            return;
+        }
         if v > self.config.min_possible() {
             let key = self.config.key(v);
-            self.store.add(key);
+            self.store.add_count(key, count);
         } else if v < -self.config.min_possible() {
             let key = self.config.key(-v);
-            self.negative_store.add(key);
+            self.negative_store.add_count(key, count);
         } else {
-            self.zero_count += 1;
+            self.zero_count += count;
         }
 
         if v < self.min {
@@ -86,7 +94,7 @@ impl DDSketch {
         if self.max < v {
             self.max = v;
         }
-        self.sum += v;
+        self.sum += v * count as f64;
     }
 
     /// Return the quantile value for quantiles between 0.0 and 1.0. Result is an error, represented

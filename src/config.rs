@@ -11,8 +11,8 @@ const DEFAULT_MIN_VALUE: f64 = 1.0e-9;
 pub struct Config {
     pub max_num_bins: u32,
     pub gamma: f64,
-    gamma_ln: f64,
-    min_value: f64,
+    pub(crate) gamma_ln: f64,
+    pub(crate) min_value: f64,
     pub offset: i32,
 }
 

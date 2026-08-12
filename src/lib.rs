@@ -47,7 +47,9 @@ assert_eq!(d1.count(), 3);
 
 pub use self::config::Config;
 pub use self::ddsketch::{DDSketch, DDSketchError};
+pub use self::state::{ConfigState, DDSketchStateError, DDSketchStateRef, StoreStateRef};
 
 mod config;
 mod ddsketch;
+mod state;
 mod store;
