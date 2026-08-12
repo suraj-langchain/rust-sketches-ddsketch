@@ -1,6 +1,8 @@
 #[cfg(feature = "use_serde")]
 use serde::{Deserialize, Serialize};
 
+use crate::state::StoreStateRef;
+
 const CHUNK_SIZE: i32 = 128;
 
 // Divide the `dividend` by the `divisor`, rounding towards positive infinity.
@@ -20,7 +22,7 @@ pub struct Store {
     pub(crate) max_key: i32,
     pub(crate) offset: i32,
     pub(crate) bin_limit: usize,
-    is_collapsed: bool,
+    pub(crate) is_collapsed: bool,
 }
 
 impl Store {
@@ -179,12 +181,28 @@ impl Store {
     }
 
     pub fn merge(&mut self, other: &Store) {
+        self.merge_state(StoreStateRef {
+            bins: &other.bins,
+            count: other.count,
+            min_key: other.min_key,
+            max_key: other.max_key,
+            offset: other.offset,
+            is_collapsed: other.is_collapsed,
+        });
+    }
+
+    pub(crate) fn merge_state(&mut self, other: StoreStateRef<'_>) {
         if other.count == 0 {
             return;
         }
 
         if self.count == 0 {
-            self.copy(other);
+            self.bins = other.bins.to_vec();
+            self.count = other.count;
+            self.min_key = other.min_key;
+            self.max_key = other.max_key;
+            self.offset = other.offset;
+            self.is_collapsed = other.is_collapsed;
             return;
         }
 
@@ -195,7 +213,7 @@ impl Store {
         let collapse_start_index = other.min_key - other.offset;
         let mut collapse_end_index = i32::min(self.min_key, other.max_key + 1) - other.offset;
         if collapse_end_index > collapse_start_index {
-            let collapsed_count: u64 = self.bins
+            let collapsed_count: u64 = other.bins
                 [collapse_start_index as usize..collapse_end_index as usize]
                 .iter()
                 .sum();
@@ -209,16 +227,6 @@ impl Store {
         }
 
         self.count += other.count;
-    }
-
-    fn copy(&mut self, o: &Store) {
-        self.bins = o.bins.clone();
-        self.count = o.count;
-        self.min_key = o.min_key;
-        self.max_key = o.max_key;
-        self.offset = o.offset;
-        self.bin_limit = o.bin_limit;
-        self.is_collapsed = o.is_collapsed;
     }
 }
 
@@ -242,5 +250,21 @@ mod tests {
         for i in (0..2048).rev() {
             s.add_count(i, 1);
         }
+    }
+
+    #[test]
+    fn merge_preserves_count_when_source_range_is_collapsed() {
+        let mut target = Store::new(128);
+        target.add_count(1_000, 1);
+        target.add_count(2_000, 2);
+
+        let mut source = Store::new(128);
+        source.add_count(-2_000, 5);
+        source.add_count(-1_000, 7);
+
+        target.merge(&source);
+
+        assert_eq!(target.count(), 15);
+        assert_eq!(target.bins.iter().sum::<u64>(), target.count());
     }
 }

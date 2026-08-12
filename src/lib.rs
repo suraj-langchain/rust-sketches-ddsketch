@@ -45,8 +45,10 @@
 pub use self::config::Config;
 pub use self::ddsketch::{DDSketch, DDSketchError};
 pub use self::encoding::DecodeError;
+pub use self::state::{ConfigState, DDSketchStateError, DDSketchStateRef, StoreStateRef};
 
 mod config;
 mod ddsketch;
 pub mod encoding;
+mod state;
 mod store;
